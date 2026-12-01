@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+- Without a warning the tile shows a green shield, so "all clear" reads at a glance; while no sensor is chosen it
+  stays grey.
+- From two rows, and on the card, "No warnings" stands centred with a larger shield instead of a line in the corner.
+- An advance warning alone no longer fills a larger tile: it shows as a muted line under "No warnings". On the card it
+  stays listed below.
+- New option **Map without a warning too** (on by default): switched off, the DWD's map shows only while a warning is
+  in force, and the tile and the card use the whole width otherwise.
+- The map on the tile runs over its whole height to its right edge, its proportions kept, and a warning tints only
+  the part beside the map, not the map too.
+
 ## 1.3.1
 - On a small screen, a tile of two rows with two warnings no longer leaves an empty line below its edge.
 

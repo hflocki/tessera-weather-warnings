@@ -3,7 +3,7 @@
 tiles:
   - tile: status
     name: Warnings
-    options: { map: nrw }
+    options: { map: nrw, map_idle: true }
     sizes: [2x2, 1x1, 2x1, 4x3]
 
 cards:

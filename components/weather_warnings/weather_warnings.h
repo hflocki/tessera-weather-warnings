@@ -52,9 +52,13 @@ class WeatherWarnings : public Component, public tessera::Plugin {
   // The map region of the tile that last opened the card ("nrw", "" for none), so the card shows the same map.
   void set_region(const char *region) const { snprintf(region_, sizeof region_, "%s", region ? region : ""); }
   const char *region() const { return region_; }
+  // Whether that tile shows the map without a warning in force too, so the card does the same.
+  void set_map_idle(bool idle) const { map_idle_ = idle; }
+  bool map_idle() const { return map_idle_; }
 
  protected:
   mutable char region_[8]{};
+  mutable bool map_idle_ = true;
   text_sensor::TextSensor *fields_[FIELD_COUNT]{};
 };
 

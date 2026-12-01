@@ -28,6 +28,8 @@
     "input_dwd_advance_hint": "The sensor ..._advance_warning_level of the same integration, for warnings to come.",
     "map": "Warning map",
     "map_hint": "The DWD's map of a region beside the warnings: on the tile from 2 x 1, and on the card. Not on boards without pictures.",
+    "map_idle": "Map without a warning too",
+    "map_idle_hint": "Off: the map shows only while a warning is in force; otherwise the tile and the card use the whole width.",
     "map_none": "None",
     "map_de": "Germany",
     "map_baw": "Baden-Württemberg",

@@ -6,7 +6,8 @@ Weather warnings of the DWD from Home Assistant on one tile, in the spirit of th
 **The tile** (1 x 1 and up) shows the strongest warning in force: its icon (thunderstorm, wind, rain, snow, ice, fog,
 heat ...) in a circle of its level's colour, its short name ("Sturmböen") and until when it lasts, and "+2" when there
 are more. The tile itself takes the level's colour lightly: yellow for a weather warning, orange for notable weather,
-red for severe weather, purple for extreme weather. Without a warning it shows a quiet shield and "No warnings", or the DWD's advance warning, muted.
+red for severe weather, purple for extreme weather. Without a warning it shows a green shield and "No warnings", or the DWD's advance warning, muted. On larger tiles
+and on the card the shield stands centred, with an advance warning as a line under it.
 
 **Larger tiles** (two rows and more) show every warning as the card does: its headline in its level's colour, when
 it is in force and its text. With a **Warning map** chosen, the DWD's map of your region stands beside them, from
@@ -27,7 +28,7 @@ colour, its icon and headline, when it is in force and where it comes from, and 
 4. In **Layout**, place the **Weather warnings** tile: 1 x 1 for the strongest warning, 2 x 2 or larger for every
    warning with its text.
 5. Optional: in the tile's options, choose a **Warning map** (Germany or your federal state) for the DWD's map beside
-   the warnings.
+   the warnings. Switch off **Map without a warning too** to show the map only while a warning is in force.
 
 ## Good to know
 

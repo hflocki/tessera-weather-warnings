@@ -28,6 +28,8 @@
     "input_dwd_advance_hint": "Der Sensor ..._advance_warning_level derselben Integration, für kommende Warnungen.",
     "map": "Warnkarte",
     "map_hint": "Die DWD-Karte einer Region neben den Warnungen: auf der Kachel ab 2 x 1 und auf der Detailkarte. Nicht auf Boards ohne Bilder.",
+    "map_idle": "Karte auch ohne Warnung",
+    "map_idle_hint": "Aus: Die Karte erscheint nur, solange eine Warnung gilt; sonst nutzen Kachel und Detailkarte die ganze Breite.",
     "map_none": "Keine",
     "map_de": "Deutschland",
     "map_baw": "Baden-Württemberg",

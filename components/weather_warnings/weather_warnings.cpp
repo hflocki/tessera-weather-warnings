@@ -374,12 +374,36 @@ class WarningList {
   Entry entries_[MAX_ENTRIES];
 };
 
+// ---- The quiet state ---------------------------------------------------------------------------------------------
+
+// Without a warning in force: a green shield, as all is well; a grey one while no sensor is chosen.
+static void paint_quiet(lv_obj_t *circle, lv_obj_t *icon, bool configured) {
+  if (configured) {
+    ui::set_fill(circle, Tone::GOOD, theme::TRACK);
+    set_bg_opa(circle, LV_OPA_30);
+  } else {
+    ui::set_fill(circle, Tone::NORMAL, theme::TRACK);
+    set_bg_opa(circle, LV_OPA_60);
+  }
+  ui::set_text(icon, ui::icon(0xF0498));  // shield
+  if (configured) set_readable(icon, Tone::GOOD, theme::INK);
+  else ui::set_color(icon, theme::MUTED);
+}
+
+// "Advance warning from Wed 06:00: Gusts", for the line under the quiet state.
+static std::string advance_hint(const WeatherWarnings *plugin, const Warning &w) {
+  std::string hint = w.start ? tessera::fill(plugin->text("advance_from"), "time", moment(w.start))
+                             : std::string(plugin->text("advance"));
+  return hint + ": " + plugin->name(w);
+}
+
 // ---- The tile -----------------------------------------------------------------------------------------------------
 
 // One row high: the strongest warning, its icon in a circle of its level's colour, its short name, until when it
 // lasts and how many more there are; the tile tinted in the level's colour. Two rows or more: every warning with its
-// text. From two columns, the DWD's map of the chosen region beside it. Without a warning a quiet shield and
-// "No warnings". A tap opens every warning.
+// text. From two columns, the DWD's map of the chosen region beside it, or only while a warning is in force. Without a
+// warning a green shield and "No warnings", on a larger tile centred, with the advance warning as a line under it.
+// A tap opens every warning.
 class StatusTile : public tessera::Tile {
  public:
   explicit StatusTile(const WeatherWarnings *plugin) : plugin_(plugin) {}
@@ -390,6 +414,7 @@ class StatusTile : public tessera::Tile {
     tile_ = c.tile;
     snprintf(name_, sizeof name_, "%s", c.name && *c.name ? c.name : plugin_->text("title"));
     advance_ = c.options["advance"] | true;
+    map_idle_ = c.options["map_idle"] | true;
     snprintf(region_, sizeof region_, "%s", c.options["map"] | "");
     big_ = c.rows >= 2;
     const std::string url = map_url(region_);
@@ -402,71 +427,108 @@ class StatusTile : public tessera::Tile {
     tint_ = ui::block(c.parent, theme::CARD);
     lv_obj_add_flag(tint_, LV_OBJ_FLAG_FLOATING);
     lv_obj_remove_flag(tint_, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(tint_, lv_obj_get_style_radius(c.parent, LV_PART_MAIN), 0);
+    const int radius = lv_obj_get_style_radius(c.parent, LV_PART_MAIN);
+    lv_obj_set_style_radius(tint_, radius, 0);
     place(tint_, -pl, -pt, width_ + pl + pr, height_ + pt + pb);
     lv_obj_set_style_bg_opa(tint_, LV_OPA_TRANSP, 0);
+    tint_full_w_ = tint_w_ = width_ + pl + pr;
 
-    // The map at the right: as high as a tile of one row, else up to two fifths of the width.
+    // The map at the right, over the tile's whole height.
     const int gap = ui::px(ui::large() ? 12 : 8);
+    map_w_ = width_;
     if (!url.empty() && c.columns >= 2 && ui::pictures()) {
-      const int side = big_ ? std::min(width_ * 2 / 5, height_) : std::min(height_, width_ / 2);
+      // As wide as the whole height on a tile of one row, else up to two fifths of the width.
+      const int full_h = height_ + pt + pb;
+      const int side = big_ ? std::min(width_ * 2 / 5, full_h) : std::min(full_h, width_ / 2);
+      // The map's place runs over the tile's padding to its right, top and bottom edge with the tile's corners, so
+      // the map fills the tile's right part; CONTAIN keeps its proportions, on the card's own colour.
       map_ = ui::picture(c.parent);
-      place(map_, width_ - side, big_ ? 0 : (height_ - side) / 2, side, side);
+      lv_obj_add_flag(map_, LV_OBJ_FLAG_FLOATING);
+      lv_obj_remove_flag(map_, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_style_radius(map_, radius, 0);
+      place(map_, width_ - side, -pt, side + pr, height_ + pt + pb);
       ui::set_picture(map_, url, tessera::Fit::CONTAIN);
-      left_w_ = width_ - side - gap;
-    } else {
-      left_w_ = width_;
+      map_w_ = width_ - side - gap;
+      // The tint ends under the map, its rounded right corners hidden there: only the part beside the map is tinted.
+      tint_map_w_ = pl + width_ - side + radius;
     }
+    left_w_ = map_w_;
 
-    const int title_h = ui::line_height(Font::TITLE), body_h = ui::line_height(Font::BODY);
-    dia_ = std::min({ui::mm(12), height_ - ui::px(8), left_w_ / 3});
+    title_h_ = ui::line_height(Font::TITLE);
+    body_h_ = ui::line_height(Font::BODY);
+    dia_ = std::min({ui::mm(12), height_ - ui::px(8), map_w_ / 3});
     dia_ = std::max(dia_, ui::line_height(Font::ICON_SMALL) + ui::px(8));
+    // A larger tile has room for the circle above the words, so it may be larger.
+    if (big_) dia_ = std::max(dia_, std::min({ui::mm(16), height_ / 3, map_w_ / 2}));
     big_icon_ = dia_ >= ui::line_height(Font::ICON) + ui::px(8);
-    const int cy = height_ / 2;
     circle_ = ui::block(c.parent, theme::TRACK);
     lv_obj_set_style_radius(circle_, LV_RADIUS_CIRCLE, 0);
-    place(circle_, 0, cy - dia_ / 2, dia_, dia_);
     icon_ = ui::label(circle_, big_icon_ ? Font::ICON : Font::ICON_SMALL, theme::MUTED);
     lv_obj_set_style_text_align(icon_, LV_TEXT_ALIGN_CENTER, 0);
-    const int ih = ui::line_height(big_icon_ ? Font::ICON : Font::ICON_SMALL);
-    inside(circle_, icon_, dia_, ih);
+    inside(circle_, icon_, dia_, ui::line_height(big_icon_ ? Font::ICON : Font::ICON_SMALL));
 
-    const int x = dia_ + ui::px(10), w = left_w_ - x;
     title_ = ui::label(c.parent, Font::TITLE, theme::INK);
-    place(title_, x, cy - (title_h + body_h) / 2, w, title_h);
     sub_ = ui::label(c.parent, Font::BODY, theme::MUTED);
-    place(sub_, x, cy - (title_h + body_h) / 2 + title_h, w, body_h);
-
-    if (big_) list_.create(c.parent, ui::px(ui::large() ? 12 : 8));
+    if (big_) {
+      for (lv_obj_t *l : {title_, sub_}) lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+      hint_ = ui::label(c.parent, Font::BODY, theme::MUTED);
+      lv_obj_set_style_text_align(hint_, LV_TEXT_ALIGN_CENTER, 0);
+      list_.create(c.parent, ui::px(ui::large() ? 12 : 8));
+    }
+    layout(false);
   }
 
   void on_tick(uint32_t now) override {
     Warning list[WeatherWarnings::MAX_WARNINGS];
+    const int n = plugin_->collect(list, false);
+    // The map only while a warning is in force, when so chosen; the words take the whole width then.
+    if (map_) {
+      const bool map = map_idle_ || n > 0;
+      show(map_, map);
+      const int tw = map ? tint_map_w_ : tint_full_w_;
+      if (tw != tint_w_) {
+        tint_w_ = tw;
+        lv_obj_set_width(tint_, tw);
+      }
+      const int w = map ? map_w_ : width_;
+      if (w != left_w_) {
+        left_w_ = w;
+        layout(hint_ && !lv_obj_has_flag(hint_, LV_OBJ_FLAG_HIDDEN));
+      }
+    }
+    Warning adv[WeatherWarnings::MAX_WARNINGS];
+    const int a = n == 0 && advance_ ? plugin_->collect(adv, true) : 0;
+
     if (big_) {
-      const int n = plugin_->collect(list, advance_);
-      list_.paint(plugin_, list, n, 0, 0, left_w_, height_, now);
       if (n > 0) {
-        // The head of the small tile stays empty; the tint follows the strongest warning in force.
+        const int all = plugin_->collect(list, advance_);
+        list_.paint(plugin_, list, all, 0, 0, left_w_, height_, now);
+        // The head stays empty; the tint follows the strongest warning in force.
         set_opa(circle_, LV_OPA_TRANSP);
         ui::set_text(title_, "");
         ui::set_text(sub_, "");
-        if (list[0].source == Source::DWD) {
-          paint_level(tint_, list[0].level, true, theme::CARD);
-          set_bg_opa(tint_, LV_OPA_10);
-        } else {
-          set_bg_opa(tint_, LV_OPA_TRANSP);
-        }
+        show(hint_, false);
+        paint_level(tint_, list[0].level, true, theme::CARD);
+        set_bg_opa(tint_, LV_OPA_10);
         return;
       }
+      list_.paint(plugin_, list, 0, 0, 0, left_w_, height_, now);
       set_opa(circle_, LV_OPA_COVER);
       quiet();
+      const bool hint = a > 0;
+      if (hint != !lv_obj_has_flag(hint_, LV_OBJ_FLAG_HIDDEN)) {
+        show(hint_, hint);
+        layout(hint);
+      }
+      if (hint) {
+        ui::set_text(hint_, advance_hint(plugin_, adv[0]));
+        paint_level(hint_, adv[0].level, false, theme::MUTED);
+      }
       return;
     }
-    const int n = plugin_->collect(list, false);
+
     if (n == 0) {
-      // Without a warning in force, an advance warning shows muted, else a quiet shield.
-      Warning adv[WeatherWarnings::MAX_WARNINGS];
-      const int a = advance_ ? plugin_->collect(adv, true) : 0;
+      // Without a warning in force, an advance warning shows muted, else the green shield.
       if (a > 0) {
         set_bg_opa(tint_, LV_OPA_TRANSP);
         ui::set_fill(circle_, Tone::NORMAL, theme::TRACK);
@@ -505,35 +567,57 @@ class StatusTile : public tessera::Tile {
 
   void on_tap() override {
     plugin_->set_region(region_);
+    plugin_->set_map_idle(map_idle_);
     tessera::open_card(plugin_->plugin_id(), "warnings", "", tile_);
   }
 
  private:
+  // One row: the circle at the left, the two lines beside it. Larger: the circle, the two lines and the hint one under
+  // the other, centred in the room beside the map.
+  void layout(bool hint) {
+    if (!big_) {
+      const int cy = height_ / 2, x = dia_ + ui::px(10), w = left_w_ - x;
+      place(circle_, 0, cy - dia_ / 2, dia_, dia_);
+      place(title_, x, cy - (title_h_ + body_h_) / 2, w, title_h_);
+      place(sub_, x, cy - (title_h_ + body_h_) / 2 + title_h_, w, body_h_);
+      return;
+    }
+    const int gap = ui::px(8);
+    const int h = dia_ + gap + title_h_ + body_h_ + (hint ? gap + body_h_ : 0);
+    int y = std::max(0, (height_ - h) / 2);
+    place(circle_, (left_w_ - dia_) / 2, y, dia_, dia_);
+    y += dia_ + gap;
+    place(title_, 0, y, left_w_, title_h_);
+    y += title_h_;
+    place(sub_, 0, y, left_w_, body_h_);
+    place(hint_, 0, y + body_h_ + gap, left_w_, body_h_);
+  }
+
   // No warning: the shield, the tile's name and "No warnings" (or what to choose).
   void quiet() {
     set_bg_opa(tint_, LV_OPA_TRANSP);
-    ui::set_fill(circle_, Tone::NORMAL, theme::TRACK);
-    set_bg_opa(circle_, LV_OPA_60);
-    ui::set_text(icon_, ui::icon(0xF0498));  // shield
-    ui::set_color(icon_, theme::MUTED);
+    const bool ok = plugin_->configured();
+    paint_quiet(circle_, icon_, ok);
     ui::set_text(title_, name_);
-    ui::set_text(sub_, plugin_->text(plugin_->configured() ? "none" : "choose"));
+    ui::set_text(sub_, plugin_->text(ok ? "none" : "choose"));
     ui::set_color(title_, theme::INK);
     ui::set_color(sub_, theme::MUTED);
   }
 
   const WeatherWarnings *plugin_;
   char name_[48]{}, region_[8]{};
-  int width_ = 0, height_ = 0, tile_ = -1, dia_ = 0, left_w_ = 0;
-  bool advance_ = true, big_icon_ = false, big_ = false;
-  lv_obj_t *tint_{}, *circle_{}, *icon_{}, *title_{}, *sub_{}, *map_{};
+  int width_ = 0, height_ = 0, tile_ = -1, dia_ = 0, left_w_ = 0, map_w_ = 0, title_h_ = 0, body_h_ = 0;
+  int tint_w_ = 0, tint_full_w_ = 0, tint_map_w_ = 0;
+  bool advance_ = true, map_idle_ = true, big_icon_ = false, big_ = false;
+  lv_obj_t *tint_{}, *circle_{}, *icon_{}, *title_{}, *sub_{}, *hint_{}, *map_{};
   WarningList list_;
 };
 
 // ---- The card -----------------------------------------------------------------------------------------------------
 
 // Every warning, the strongest first and the advance warning last, and the DWD's map of the region the tile that
-// opened it shows, at the right.
+// opened it shows, at the right. Without a warning in force a green shield and "No warnings", centred, with the
+// advance warning under it.
 class WarningsCard : public tessera::Card {
  public:
   explicit WarningsCard(const WeatherWarnings *plugin) : plugin_(plugin) {}
@@ -541,36 +625,66 @@ class WarningsCard : public tessera::Card {
   void open(const tessera::CardContext &c) override {
     width_ = c.width;
     height_ = c.height;
-    list_w_ = width_;
-    const int gap = ui::px(ui::large() ? 16 : 10);
+    gap_ = ui::px(ui::large() ? 16 : 10);
+    map_w_ = width_;
     const std::string url = map_url(plugin_->region());
     if (!url.empty() && ui::pictures()) {
       const int side = std::min(width_ * 2 / 5, height_);
       map_ = ui::picture(c.parent);
       place(map_, width_ - side, 0, side, side);
       ui::set_picture(map_, url, tessera::Fit::CONTAIN);
-      list_w_ = width_ - side - gap;
+      map_w_ = width_ - side - gap_;
     }
-    list_.create(c.parent, gap);
+    list_w_ = map_w_;
+    list_.create(c.parent, gap_);
+    icon_h_ = ui::line_height(Font::ICON);
+    note_h_ = ui::line_height(Font::BODY_LARGE);
+    dia_ = icon_h_ + ui::px(16);
+    circle_ = ui::block(c.parent, theme::TRACK);
+    lv_obj_set_style_radius(circle_, LV_RADIUS_CIRCLE, 0);
+    icon_ = ui::label(circle_, Font::ICON, theme::MUTED);
+    lv_obj_set_style_text_align(icon_, LV_TEXT_ALIGN_CENTER, 0);
+    inside(circle_, icon_, dia_, icon_h_);
     note_ = ui::label(c.parent, Font::BODY_LARGE, theme::MUTED);
-    place(note_, 0, 0, list_w_, ui::line_height(Font::BODY_LARGE));
+    lv_obj_set_style_text_align(note_, LV_TEXT_ALIGN_CENTER, 0);
     on_tick(tessera::epoch());
   }
 
   void on_tick(uint32_t now) override {
     Warning list[WeatherWarnings::MAX_WARNINGS];
+    const int in_force = plugin_->collect(list, false);
     const int n = plugin_->collect(list, true);
-    ui::set_text(note_, n ? "" : plugin_->text("none"));
-    list_.paint(plugin_, list, n, 0, 0, list_w_, height_, now);
+    if (map_) {
+      const bool map = plugin_->map_idle() || in_force > 0;
+      show(map_, map);
+      list_w_ = map ? map_w_ : width_;
+    }
+    const bool quiet = in_force == 0;
+    show(circle_, quiet);
+    show(note_, quiet);
+    if (!quiet) {
+      list_.paint(plugin_, list, n, 0, 0, list_w_, height_, now);
+      return;
+    }
+    // The shield and its words centred; an advance warning as a list below them, else they stand in the middle.
+    const bool ok = plugin_->configured();
+    paint_quiet(circle_, icon_, ok);
+    ui::set_text(note_, plugin_->text(ok ? "none" : "choose"));
+    const int block = dia_ + ui::px(10) + note_h_;
+    const int y = n ? 0 : std::max(0, (height_ - block) / 2);
+    place(circle_, (list_w_ - dia_) / 2, y, dia_, dia_);
+    place(note_, 0, y + dia_ + ui::px(10), list_w_, note_h_);
+    const int top = y + block + gap_;
+    list_.paint(plugin_, list, n, 0, top, list_w_, std::max(1, height_ - top), now);
   }
 
   void on_theme() override { on_tick(tessera::epoch()); }
 
  private:
   const WeatherWarnings *plugin_;
-  int width_ = 0, height_ = 0, list_w_ = 0;
+  int width_ = 0, height_ = 0, list_w_ = 0, map_w_ = 0, gap_ = 0, dia_ = 0, icon_h_ = 0, note_h_ = 0;
   WarningList list_;
-  lv_obj_t *note_{}, *map_{};
+  lv_obj_t *circle_{}, *icon_{}, *note_{}, *map_{};
 };
 
 // ---- The plugin ---------------------------------------------------------------------------------------------------
