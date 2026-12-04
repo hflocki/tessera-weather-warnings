@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+- Fix: the warning map for Lower Saxony and Bremen showed nothing, because the DWD names that map `nib`, not
+  `nds`. If you had chosen this region, choose it once more in the tile's settings.
+
 ## 1.4.0
 - Without a warning the tile shows a green shield, so "all clear" reads at a glance; while no sensor is chosen it
   stays grey.
