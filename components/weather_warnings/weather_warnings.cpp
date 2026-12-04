@@ -276,7 +276,7 @@ static std::string moment(uint32_t t) {
 
 // The address of the DWD's map of a region ("nrw", "de"), "" for none. Only the regions the manifest offers.
 static std::string map_url(const char *region) {
-  static const char *const REGIONS[] = {"de",  "baw", "bay", "bbb", "hes", "mvp", "nds",
+  static const char *const REGIONS[] = {"de",  "baw", "bay", "bbb", "hes", "mvp", "nib",
                                         "nrw", "rps", "saa", "sac", "shh", "thu"};
   for (const char *r : REGIONS)
     if (region && strcmp(region, r) == 0)

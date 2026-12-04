@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2
+- Fix: the map for Lower Saxony and Bremen still did not load, because the screen only fetched maps of the regions
+  it knew and still expected the old code.
+
 ## 1.4.1
 - Fix: the warning map for Lower Saxony and Bremen showed nothing, because the DWD names that map `nib`, not
   `nds`. If you had chosen this region, choose it once more in the tile's settings.
