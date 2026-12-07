@@ -38,6 +38,33 @@ colour, its icon and headline, when it is in force and where it comes from, and 
 - Without a time the tile names the source ("DWD"). A DWD level whose warnings have no details (yet) shows as
   "Warning level 1".
 
+## FAQ
+
+**The tile says "Choose the sensors in the plugin's details", but I did choose one.**
+The tile shows this whenever the DWD sensor reports nothing usable to the screen (no value, `unknown` or
+`unavailable`). Check, in this order:
+
+1. **Built after choosing?** The sensors are build inputs: the chosen entity goes into the firmware. After choosing
+   or changing it, use **Save and build** and install the new firmware on the screen.
+2. **The right sensor?** It must be `sensor.<region>_current_warning_level` of the
+   [DWD Weather Warnings](https://www.home-assistant.io/integrations/dwd_weather_warnings/) integration, not a sensor
+   of NINA or another weather integration.
+3. **Does the sensor have a value?** In Home Assistant, open **Developer tools**, **States** and look the sensor up.
+   It should show a number (0 to 4). If it is `unknown` or `unavailable`, fix the integration first.
+4. **Do other tiles on the same screen get values?** If none do, the screen has no connection to Home Assistant; that
+   is not this plugin.
+
+**No map shows up.**
+- The map shows from a tile of 2 x 1 on, and on the card. Boards without pictures (the CYD, the 3.5- and 4-inch
+  Hosyond and Waveshare) never show it.
+- With **Map without a warning too** switched off, the map shows only while a warning is in force.
+- Lower Saxony and Bremen: before 1.4.2 this map did not load. Update, then choose the region once more in the tile's
+  options.
+- The map comes from `www.dwd.de`: Home Assistant needs internet access to fetch it.
+
+**A warning stays on the tile after it ended.**
+It disappears once Home Assistant no longer counts it or its end time has passed. If it stays longer, check the
+sensor's `warning_count` in **Developer tools**, **States**.
 
 ## Privacy
 
