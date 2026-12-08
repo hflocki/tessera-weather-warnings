@@ -9,6 +9,16 @@
 
 namespace esphome::weather_warnings {
 
+// Sorts a few items, keeping the order of equal ones: an insertion sort, much smaller in flash than std::stable_sort.
+template<typename T, typename Less> static void sort_stable(T *items, int count, Less less) {
+  for (int i = 1; i < count; ++i) {
+    T item = items[i];
+    int j = i;
+    for (; j > 0 && less(item, items[j - 1]); --j) items[j] = items[j - 1];
+    items[j] = item;
+  }
+}
+
 using tessera::Font;
 using tessera::Tone;
 namespace ui = tessera::ui;
@@ -231,7 +241,7 @@ int WeatherWarnings::collect(Warning *out, bool advance) const {
   // The level without the details of its warnings (attributes not there yet): the level alone.
   if (n == 0 && atoi(field(F_DWD_LEVEL).c_str()) > 0)
     out[n++] = {Source::DWD, NO_SLOT, std::min(4, atoi(field(F_DWD_LEVEL).c_str())), 0, 0};
-  std::stable_sort(out, out + n, [](const Warning &a, const Warning &b) { return a.level > b.level; });
+  sort_stable(out, n, [](const Warning &a, const Warning &b) { return a.level > b.level; });
   const uint32_t adv_end = parse_time(field(F_ADV_1_END));
   if (advance && slots_in_use(field(F_ADV_COUNT), 1) > 0 && !ended(adv_end, now) &&
       (known(field(F_ADV_1_HEADLINE)) || known(field(F_ADV_1_NAME))))

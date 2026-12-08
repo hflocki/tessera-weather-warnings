@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.3
+- Smaller firmware: the list is sorted with a small sort of its own instead of std::stable_sort, which saves a few KB
+  of flash, so the plugin fits better on 4 MB screens (CYD).
+
 ## 1.4.2
 - Fix: the map for Lower Saxony and Bremen still did not load, because the screen only fetched maps of the regions
   it knew and still expected the old code.
